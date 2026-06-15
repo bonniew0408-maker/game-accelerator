@@ -1,0 +1,880 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>游戏加速节点智能推荐</title>
+    <style>
+        :root {
+            --bg: #0f172a;
+            --card: #1e293b;
+            --border: #334155;
+            --text: #e2e8f0;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent2: #818cf8;
+            --green: #4ade80;
+            --orange: #fb923c;
+            --red: #f87171;
+        }
+
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", sans-serif;
+            background: var(--bg);
+            color: var(--text);
+            min-height: 100vh;
+            display: flex;
+            justify-content: center;
+            padding: 40px 20px;
+        }
+
+        .container {
+            width: 100%;
+            max-width: 720px;
+        }
+
+        /* ---- Header ---- */
+        .header {
+            text-align: center;
+            margin-bottom: 36px;
+        }
+        .header .icon { font-size: 48px; margin-bottom: 8px; }
+        .header h1 {
+            font-size: 26px;
+            font-weight: 700;
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+        .header p { color: var(--muted); margin-top: 6px; font-size: 14px; }
+
+        /* ---- Form Card ---- */
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 28px;
+            margin-bottom: 20px;
+        }
+        .card-title {
+            font-size: 16px;
+            font-weight: 600;
+            margin-bottom: 20px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+        .form-row {
+            display: flex;
+            gap: 12px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .form-group {
+            flex: 1;
+            min-width: 160px;
+        }
+        .form-group label {
+            display: block;
+            font-size: 13px;
+            color: var(--muted);
+            margin-bottom: 6px;
+            font-weight: 500;
+        }
+        .form-group input,
+        .form-group select {
+            width: 100%;
+            padding: 10px 14px;
+            border-radius: 8px;
+            border: 1px solid var(--border);
+            background: var(--bg);
+            color: var(--text);
+            font-size: 14px;
+            outline: none;
+            transition: border-color 0.2s;
+        }
+        .form-group input:focus,
+        .form-group select:focus {
+            border-color: var(--accent);
+        }
+        .form-group input::placeholder { color: #64748b; }
+
+        .btn {
+            width: 100%;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            font-size: 15px;
+            font-weight: 600;
+            cursor: pointer;
+            transition: all 0.2s;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+        }
+        .btn-primary {
+            background: linear-gradient(135deg, var(--accent), var(--accent2));
+            color: #0f172a;
+        }
+        .btn-primary:hover { opacity: 0.9; transform: translateY(-1px); }
+        .btn-primary:disabled {
+            opacity: 0.5;
+            cursor: not-allowed;
+            transform: none;
+        }
+
+        .spinner {
+            width: 18px; height: 18px;
+            border: 2.5px solid transparent;
+            border-top-color: #0f172a;
+            border-radius: 50%;
+            animation: spin 0.7s linear infinite;
+            display: none;
+        }
+        .btn-primary.loading .spinner { display: inline-block; }
+        .btn-primary.loading .btn-text { display: none; }
+        @keyframes spin { to { transform: rotate(360deg); } }
+
+        /* ---- Result ---- */
+        .result-card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 28px;
+            margin-bottom: 20px;
+            display: none;
+        }
+        .result-card.show { display: block; }
+
+        .result-header {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 16px;
+        }
+        .result-icon { font-size: 36px; }
+        .result-node {
+            font-size: 22px;
+            font-weight: 700;
+            color: var(--accent);
+        }
+        .result-badge {
+            display: inline-block;
+            padding: 3px 10px;
+            border-radius: 20px;
+            font-size: 12px;
+            font-weight: 600;
+            background: rgba(74, 222, 128, 0.15);
+            color: var(--green);
+        }
+
+        .result-metrics {
+            display: flex;
+            gap: 16px;
+            flex-wrap: wrap;
+            margin-bottom: 16px;
+        }
+        .metric {
+            flex: 1;
+            min-width: 100px;
+            background: var(--bg);
+            border-radius: 10px;
+            padding: 14px;
+            text-align: center;
+        }
+        .metric .value {
+            font-size: 22px;
+            font-weight: 700;
+        }
+        .metric .value.good { color: var(--green); }
+        .metric .value.warn { color: var(--orange); }
+        .metric .label {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 4px;
+        }
+
+        .result-reason {
+            background: var(--bg);
+            border-radius: 10px;
+            padding: 16px;
+            line-height: 1.7;
+            font-size: 14px;
+            color: var(--text);
+        }
+        .result-reason strong { color: var(--accent2); }
+
+        /* ---- Error ---- */
+        .error-card {
+            background: rgba(248, 113, 113, 0.1);
+            border: 1px solid var(--red);
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 20px;
+            display: none;
+            color: var(--red);
+            font-size: 14px;
+        }
+        .error-card.show { display: block; }
+
+        /* ---- Node Library ---- */
+        .toggle-bar {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+            padding: 10px;
+            cursor: pointer;
+            color: var(--muted);
+            font-size: 13px;
+            user-select: none;
+        }
+        .toggle-bar:hover { color: var(--accent); }
+        .toggle-bar .arrow { transition: transform 0.2s; }
+        .toggle-bar .arrow.open { transform: rotate(180deg); }
+
+        .node-table-wrap { display: none; overflow-x: auto; }
+        .node-table-wrap.show { display: block; }
+
+        .node-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 13px;
+        }
+        .node-table th, .node-table td {
+            text-align: left;
+            padding: 10px 12px;
+            border-bottom: 1px solid var(--border);
+            white-space: nowrap;
+        }
+        .node-table th {
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 12px;
+            position: sticky;
+            top: 0;
+            background: var(--card);
+        }
+        .node-table tbody tr:hover { background: rgba(56, 189, 248, 0.05); }
+        .node-table .green-dot {
+            display: inline-block;
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--green);
+            margin-right: 4px;
+        }
+        .node-table .orange-dot {
+            display: inline-block;
+            width: 8px; height: 8px;
+            border-radius: 50%;
+            background: var(--orange);
+            margin-right: 4px;
+        }
+
+        .demo-tip {
+            text-align: center;
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 24px;
+        }
+        .demo-tip code {
+            background: var(--card);
+            padding: 2px 8px;
+            border-radius: 4px;
+            font-size: 12px;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <!-- Header -->
+    <div class="header">
+        <div class="icon">🎮</div>
+        <h1>游戏加速节点智能推荐</h1>
+        <p>输入游戏 + 地区 + 运营商，AI 为你匹配最优加速节点</p>
+    </div>
+
+    <!-- Form -->
+    <div class="card">
+        <div class="card-title">⚡ 查询条件</div>
+        <div class="form-row">
+            <div class="form-group" style="flex: 2; min-width: 260px;">
+                <label>🔑 DeepSeek API Key</label>
+                <div style="display: flex; gap: 8px;">
+                    <input id="apiKeyInput" type="password" placeholder="sk-...（保存在你的浏览器中）" style="flex: 1;">
+                    <button class="btn btn-primary" id="saveKeyBtn" onclick="saveApiKey()" style="width: auto; padding: 10px 16px; font-size: 13px;">
+                        💾 保存
+                    </button>
+                </div>
+                <div style="font-size: 11px; color: var(--muted); margin-top: 4px;">
+                    仅保存在你本地浏览器，不上传任何服务器 ·
+                    <a href="https://platform.deepseek.com/api_keys" target="_blank" style="color: var(--accent);">获取免费 Key</a>
+                </div>
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>🎯 游戏名称</label>
+                <input id="gameInput" type="text" placeholder="例如：永劫无间、英雄联盟、CS2...">
+            </div>
+        </div>
+        <div class="form-row">
+            <div class="form-group">
+                <label>📍 所在地区</label>
+                <input id="regionInput" type="text" placeholder="例如：成都、北京、上海...">
+            </div>
+            <div class="form-group">
+                <label>📡 运营商</label>
+                <select id="ispSelect">
+                    <option value="">请选择</option>
+                    <option value="电信">电信</option>
+                    <option value="联通">联通</option>
+                    <option value="移动">移动</option>
+                    <option value="教育网">教育网</option>
+                    <option value="其他">其他</option>
+                </select>
+            </div>
+        </div>
+        <button class="btn btn-primary" id="submitBtn" onclick="recommend()">
+            <span class="btn-text">🔍 智能推荐节点</span>
+            <span class="spinner"></span>
+        </button>
+    </div>
+
+    <!-- Error -->
+    <div id="errorCard" class="error-card"></div>
+
+    <!-- Result -->
+    <div id="resultCard" class="result-card"></div>
+
+    <!-- Node Library Toggle -->
+    <div class="toggle-bar" onclick="toggleLibrary()">
+        <span>📋 查看内置节点规则库（共 <strong id="nodeCount">0</strong> 条）</span>
+        <span class="arrow" id="arrow">▾</span>
+    </div>
+    <div class="node-table-wrap" id="nodeTableWrap">
+        <table class="node-table">
+            <thead>
+                <tr>
+                    <th>节点ID</th>
+                    <th>名称</th>
+                    <th>区域</th>
+                    <th>适用运营商</th>
+                    <th>推荐游戏</th>
+                    <th>平均延迟</th>
+                    <th>30天丢包率</th>
+                    <th>带宽</th>
+                </tr>
+            </thead>
+            <tbody id="nodeTableBody"></tbody>
+        </table>
+    </div>
+
+    <div class="demo-tip">
+        💡 输入你的 DeepSeek API Key，本地保存，调用直连 DeepSeek，不上传任何服务器
+    </div>
+</div>
+
+<script>
+// ===========================
+//  配置
+// ===========================
+const DEEPSEEK_API_URL = "https://api.deepseek.com/chat/completions";
+
+// 尝试从浏览器本地存储恢复 API Key
+const STORED_KEY = localStorage.getItem("deepseek_api_key") || "";
+
+// ===========================
+//  内置加速节点规则库（模拟数据）
+// ===========================
+const NODE_DATABASE = [
+    {
+        id: "SC-GZ-001",
+        name: "华南广州节点01",
+        region: "华南",
+        city: "广州",
+        isp: ["电信", "联通", "移动"],
+        recommendedGames: ["永劫无间", "英雄联盟", "CS2", "绝地求生"],
+        avgLatency: 18,
+        packetLoss30d: "0.05%",
+        bandwidth: "10Gbps",
+        status: "optimal"
+    },
+    {
+        id: "SC-GZ-002",
+        name: "华南广州节点02",
+        region: "华南",
+        city: "广州",
+        isp: ["电信", "联通"],
+        recommendedGames: ["永劫无间", "王者荣耀", "DOTA2"],
+        avgLatency: 22,
+        packetLoss30d: "0.08%",
+        bandwidth: "5Gbps",
+        status: "optimal"
+    },
+    {
+        id: "SC-SZ-001",
+        name: "华南深圳节点01",
+        region: "华南",
+        city: "深圳",
+        isp: ["电信", "移动"],
+        recommendedGames: ["英雄联盟", "无畏契约", "Apex英雄"],
+        avgLatency: 15,
+        packetLoss30d: "0.03%",
+        bandwidth: "10Gbps",
+        status: "optimal"
+    },
+    {
+        id: "HD-SH-001",
+        name: "华东上海节点01",
+        region: "华东",
+        city: "上海",
+        isp: ["电信", "联通", "移动", "教育网"],
+        recommendedGames: ["英雄联盟", "CS2", "永劫无间", "DOTA2"],
+        avgLatency: 12,
+        packetLoss30d: "0.02%",
+        bandwidth: "20Gbps",
+        status: "optimal"
+    },
+    {
+        id: "HD-SH-002",
+        name: "华东上海节点02",
+        region: "华东",
+        city: "上海",
+        isp: ["电信", "联通"],
+        recommendedGames: ["绝地求生", "Apex英雄", "彩虹六号"],
+        avgLatency: 14,
+        packetLoss30d: "0.04%",
+        bandwidth: "10Gbps",
+        status: "optimal"
+    },
+    {
+        id: "HD-HZ-001",
+        name: "华东杭州节点01",
+        region: "华东",
+        city: "杭州",
+        isp: ["电信", "移动"],
+        recommendedGames: ["永劫无间", "王者荣耀", "原神"],
+        avgLatency: 16,
+        packetLoss30d: "0.06%",
+        bandwidth: "10Gbps",
+        status: "optimal"
+    },
+    {
+        id: "HD-NJ-001",
+        name: "华东南京节点01",
+        region: "华东",
+        city: "南京",
+        isp: ["电信", "联通", "移动"],
+        recommendedGames: ["英雄联盟", "DOTA2", "CS2"],
+        avgLatency: 20,
+        packetLoss30d: "0.07%",
+        bandwidth: "5Gbps",
+        status: "optimal"
+    },
+    {
+        id: "HB-BJ-001",
+        name: "华北北京节点01",
+        region: "华北",
+        city: "北京",
+        isp: ["联通", "电信", "移动", "教育网"],
+        recommendedGames: ["英雄联盟", "CS2", "绝地求生", "DOTA2"],
+        avgLatency: 10,
+        packetLoss30d: "0.02%",
+        bandwidth: "20Gbps",
+        status: "optimal"
+    },
+    {
+        id: "HB-BJ-002",
+        name: "华北北京节点02",
+        region: "华北",
+        city: "北京",
+        isp: ["联通", "教育网"],
+        recommendedGames: ["英雄联盟", "无畏契约"],
+        avgLatency: 13,
+        packetLoss30d: "0.04%",
+        bandwidth: "10Gbps",
+        status: "optimal"
+    },
+    {
+        id: "HB-TJ-001",
+        name: "华北天津节点01",
+        region: "华北",
+        city: "天津",
+        isp: ["电信", "联通", "移动"],
+        recommendedGames: ["永劫无间", "绝地求生", "Apex英雄"],
+        avgLatency: 15,
+        packetLoss30d: "0.05%",
+        bandwidth: "10Gbps",
+        status: "optimal"
+    },
+    {
+        id: "XN-CD-001",
+        name: "西南成都节点01",
+        region: "西南",
+        city: "成都",
+        isp: ["电信", "联通", "移动"],
+        recommendedGames: ["永劫无间", "王者荣耀", "英雄联盟", "CS2"],
+        avgLatency: 8,
+        packetLoss30d: "0.03%",
+        bandwidth: "10Gbps",
+        status: "optimal"
+    },
+    {
+        id: "XN-CD-002",
+        name: "西南成都节点02",
+        region: "西南",
+        city: "成都",
+        isp: ["电信", "联通"],
+        recommendedGames: ["永劫无间", "DOTA2", "原神"],
+        avgLatency: 10,
+        packetLoss30d: "0.06%",
+        bandwidth: "5Gbps",
+        status: "optimal"
+    },
+    {
+        id: "XN-CQ-001",
+        name: "西南重庆节点01",
+        region: "西南",
+        city: "重庆",
+        isp: ["电信", "移动"],
+        recommendedGames: ["英雄联盟", "永劫无间", "Apex英雄"],
+        avgLatency: 12,
+        packetLoss30d: "0.08%",
+        bandwidth: "10Gbps",
+        status: "optimal"
+    },
+    {
+        id: "ZB-WH-001",
+        name: "中部武汉节点01",
+        region: "中部",
+        city: "武汉",
+        isp: ["电信", "联通", "移动", "教育网"],
+        recommendedGames: ["英雄联盟", "CS2", "DOTA2", "永劫无间"],
+        avgLatency: 14,
+        packetLoss30d: "0.05%",
+        bandwidth: "15Gbps",
+        status: "optimal"
+    },
+    {
+        id: "ZB- ZZ-001",
+        name: "中部郑州节点01",
+        region: "中部",
+        city: "郑州",
+        isp: ["联通", "电信"],
+        recommendedGames: ["英雄联盟", "绝地求生"],
+        avgLatency: 18,
+        packetLoss30d: "0.09%",
+        bandwidth: "5Gbps",
+        status: "optimal"
+    },
+    {
+        id: "DB-SY-001",
+        name: "东北沈阳节点01",
+        region: "东北",
+        city: "沈阳",
+        isp: ["联通", "电信", "移动"],
+        recommendedGames: ["英雄联盟", "CS2", "绝地求生"],
+        avgLatency: 22,
+        packetLoss30d: "0.10%",
+        bandwidth: "5Gbps",
+        status: "warning"
+    },
+    {
+        id: "DB-HEB-001",
+        name: "东北哈尔滨节点01",
+        region: "东北",
+        city: "哈尔滨",
+        isp: ["联通", "移动"],
+        recommendedGames: ["英雄联盟", "DOTA2"],
+        avgLatency: 28,
+        packetLoss30d: "0.12%",
+        bandwidth: "5Gbps",
+        status: "warning"
+    },
+    {
+        id: "XB-XA-001",
+        name: "西北西安节点01",
+        region: "西北",
+        city: "西安",
+        isp: ["电信", "联通", "移动"],
+        recommendedGames: ["英雄联盟", "CS2", "永劫无间"],
+        avgLatency: 25,
+        packetLoss30d: "0.11%",
+        bandwidth: "5Gbps",
+        status: "warning"
+    }
+];
+
+// ===========================
+//  初始化
+// ===========================
+document.getElementById("nodeCount").textContent = NODE_DATABASE.length;
+renderNodeTable();
+
+function renderNodeTable() {
+    const tbody = document.getElementById("nodeTableBody");
+    tbody.innerHTML = NODE_DATABASE.map(n => {
+        const dotClass = n.packetLoss30d === "<0.01%" ? "green-dot" : "orange-dot";
+        return `
+            <tr>
+                <td><code>${n.id}</code></td>
+                <td><strong>${n.name}</strong></td>
+                <td>${n.region} · ${n.city}</td>
+                <td>${n.isp.join(" / ")}</td>
+                <td>${n.recommendedGames.slice(0, 3).join(" / ")}${n.recommendedGames.length > 3 ? " ..." : ""}</td>
+                <td><span class="${n.avgLatency <= 15 ? 'green-dot' : 'orange-dot'}"></span>${n.avgLatency}ms</td>
+                <td><span class="${dotClass}"></span>${n.packetLoss30d}</td>
+                <td>${n.bandwidth}</td>
+            </tr>
+        `;
+    }).join("");
+}
+
+function toggleLibrary() {
+    const wrap = document.getElementById("nodeTableWrap");
+    const arrow = document.getElementById("arrow");
+    wrap.classList.toggle("show");
+    arrow.classList.toggle("open");
+}
+
+// ===========================
+//  API Key 管理
+// ===========================
+function saveApiKey() {
+    const key = document.getElementById("apiKeyInput").value.trim();
+    if (!key) {
+        showError("请输入 API Key");
+        return;
+    }
+    localStorage.setItem("deepseek_api_key", key);
+    document.getElementById("saveKeyBtn").textContent = "✅ 已保存";
+    document.getElementById("saveKeyBtn").style.opacity = "0.7";
+    setTimeout(() => {
+        document.getElementById("saveKeyBtn").textContent = "💾 保存";
+        document.getElementById("saveKeyBtn").style.opacity = "1";
+    }, 1500);
+    hideError();
+}
+
+// 页面加载时恢复已保存的 Key
+if (STORED_KEY) {
+    document.getElementById("apiKeyInput").value = STORED_KEY;
+    document.getElementById("saveKeyBtn").textContent = "✅ 已保存";
+}
+
+// ===========================
+//  推荐逻辑
+// ===========================
+async function recommend() {
+    const apiKey = document.getElementById("apiKeyInput").value.trim();
+    const game = document.getElementById("gameInput").value.trim();
+    const region = document.getElementById("regionInput").value.trim();
+    const isp = document.getElementById("ispSelect").value;
+
+    const resultCard = document.getElementById("resultCard");
+    const errorCard = document.getElementById("errorCard");
+    const submitBtn = document.getElementById("submitBtn");
+
+    resultCard.classList.remove("show");
+    errorCard.classList.remove("show");
+
+    // 校验
+    if (!apiKey) {
+        showError("⚠️ 请先输入 DeepSeek API Key 并点击「保存」（仅存你本地浏览器中，不上传任何服务器）。<br><br>免费获取：<a href='https://platform.deepseek.com/api_keys' target='_blank' style='color:var(--accent);'>platform.deepseek.com/api_keys</a>");
+        return;
+    }
+    if (!game || !region || !isp) {
+        showError("请完整填写：游戏名称、所在地区和运营商。");
+        return;
+    }
+
+    // 按钮 loading 态
+    submitBtn.classList.add("loading");
+    submitBtn.disabled = true;
+
+    try {
+        const nodeDataText = JSON.stringify(NODE_DATABASE, null, 2);
+
+        const systemPrompt = `你是一个专业的游戏加速器节点推荐引擎。你拥有一份加速节点规则库（JSON格式），需要根据用户的游戏、地区和运营商，从规则库中智能匹配并推荐最优加速节点。
+
+请严格按以下规则推荐：
+1. 优先推荐与用户同区域或邻近区域的节点（地理越近越好）
+2. 节点必须支持用户使用的运营商
+3. 优先推荐推荐游戏列表中包含用户所玩游戏的节点
+4. 综合评分：延迟（越低越好）+ 丢包率（越低越好）+ 带宽（越高越好）
+5. 始终推荐 1~2 个最优节点，并给出清晰理由
+
+请只返回如下 JSON 格式，不要输出其他内容：
+{
+  "recommendations": [
+    {
+      "nodeId": "节点ID",
+      "nodeName": "节点名称",
+      "score": 综合评分(百分制),
+      "reason": "推荐理由（一句话，包含延迟、丢包率等关键数据）"
+    }
+  ],
+  "summary": "整体分析总结（50字以内）"
+}`;
+
+        const userPrompt = `用户信息：
+- 游戏：${game}
+- 地区：${region}
+- 运营商：${isp}
+
+加速节点规则库：
+${nodeDataText}
+
+请根据以上规则库和用户信息，推荐最优加速节点。`;
+
+        const response = await fetch(DEEPSEEK_API_URL, {
+            method: "POST",
+            headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${apiKey}`
+            },
+            body: JSON.stringify({
+                model: "deepseek-chat",
+                messages: [
+                    { role: "system", content: systemPrompt },
+                    { role: "user", content: userPrompt }
+                ],
+                temperature: 0.3,
+                max_tokens: 1024
+            })
+        });
+
+        if (!response.ok) {
+            const errBody = await response.text();
+            throw new Error(`API 请求失败 (${response.status})：${errBody}`);
+        }
+
+        const data = await response.json();
+        const content = data.choices?.[0]?.message?.content || "";
+
+        // 解析 AI 返回的 JSON（兼容 markdown 代码块包裹）
+        let jsonStr = content.trim();
+        if (jsonStr.startsWith("```")) {
+            jsonStr = jsonStr.replace(/^```(?:json)?\s*/i, "").replace(/\s*```$/, "");
+        }
+        const result = JSON.parse(jsonStr);
+
+        renderResult(result, game, region, isp);
+
+    } catch (err) {
+        console.error(err);
+        showError(`请求失败：${err.message}`);
+    } finally {
+        submitBtn.classList.remove("loading");
+        submitBtn.disabled = false;
+    }
+}
+
+function renderResult(result, game, region, isp) {
+    const resultCard = document.getElementById("resultCard");
+    const recs = result.recommendations || [];
+    const summary = result.summary || "";
+
+    if (recs.length === 0) {
+        showError("AI 未找到合适的节点推荐，请尝试调整查询条件。");
+        return;
+    }
+
+    const topNode = NODE_DATABASE.find(n => n.id === recs[0].nodeId);
+
+    let html = "";
+
+    // 每个推荐节点
+    recs.forEach((rec, i) => {
+        const node = NODE_DATABASE.find(n => n.id === rec.nodeId);
+        const isTop = i === 0;
+        const badgeText = isTop ? "🏆 首选推荐" : "🥈 备选推荐";
+
+        html += `
+            <div style="margin-bottom: ${i < recs.length - 1 ? '24px' : '0'};">
+                <div class="result-header">
+                    <div class="result-icon">${isTop ? "🏆" : "🥈"}</div>
+                    <div>
+                        <div class="result-node">${rec.nodeName || rec.nodeId}</div>
+                        <div style="font-size:13px;color:var(--muted);">${rec.nodeId} · 综合评分 <strong style="color:var(--accent);">${rec.score}分</strong></div>
+                    </div>
+                    <span class="result-badge" style="margin-left:auto;">${badgeText}</span>
+                </div>
+        `;
+
+        if (node) {
+            html += `
+                <div class="result-metrics">
+                    <div class="metric">
+                        <div class="value ${node.avgLatency <= 15 ? 'good' : 'warn'}">${node.avgLatency}ms</div>
+                        <div class="label">平均延迟</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value good">${node.packetLoss30d}</div>
+                        <div class="label">30天丢包率</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value good">${node.bandwidth}</div>
+                        <div class="label">带宽</div>
+                    </div>
+                    <div class="metric">
+                        <div class="value" style="color:var(--accent);">${node.region} · ${node.city}</div>
+                        <div class="label">所在区域</div>
+                    </div>
+                </div>
+            `;
+        }
+
+        html += `
+                <div class="result-reason">
+                    💡 <strong>推荐理由：</strong>${rec.reason}
+                </div>
+            </div>
+        `;
+    });
+
+    // 总结
+    if (summary) {
+        html += `
+            <div style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border);">
+                <div style="font-size:13px;color:var(--muted);line-height:1.7;">
+                    📊 <strong style="color:var(--text);">AI 分析总结：</strong>${summary}
+                </div>
+            </div>
+        `;
+    }
+
+    resultCard.innerHTML = html;
+    resultCard.classList.add("show");
+    resultCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function showError(msg) {
+    const errorCard = document.getElementById("errorCard");
+    errorCard.innerHTML = msg;
+    errorCard.classList.add("show");
+    errorCard.scrollIntoView({ behavior: "smooth", block: "nearest" });
+}
+
+function hideError() {
+    const errorCard = document.getElementById("errorCard");
+    errorCard.classList.remove("show");
+}
+
+// 回车键触发推荐
+document.addEventListener("keydown", (e) => {
+    if (e.key === "Enter" && e.target.tagName !== "TEXTAREA") {
+        e.preventDefault();
+        recommend();
+    }
+});
+</script>
+
+</body>
+</html>
